@@ -29,7 +29,7 @@ import smart.fly.service.BookingCheckoutService;
 class PaymentControllerTest {
 
     private static final List<String> BOOKING_ATTRIBUTES = List.of("flightId", "seatClassId", "numberOfAdults",
-            "numberOfChildren", "adults", "children", "totalPrice");
+            "numberOfChildren", "adults", "children");
 
     @Mock
     private BookingCheckoutService checkoutService;
@@ -53,7 +53,6 @@ class PaymentControllerTest {
         session.setAttribute("numberOfChildren", 1);
         session.setAttribute("adults", List.of(new Adult("Asha", "asha@example.com")));
         session.setAttribute("children", List.of(new Child("Mini", 6)));
-        session.setAttribute("totalPrice", 3000.0);
         session.setAttribute("loggedInUserId", userId);
     }
 
@@ -70,7 +69,7 @@ class PaymentControllerTest {
         flightDetails.setArrivalAirportCode("BOM");
         flightDetails.setDepartureDateTime("2026-11-01 10:00");
         List<Passenger> passengers = List.of(new Passenger("Asha", "asha@example.com"), new Passenger("Mini", null, 6));
-        when(checkoutService.checkout(any())).thenReturn(new CheckoutResult(bookingId, passengers, flightDetails));
+        when(checkoutService.checkout(any())).thenReturn(new CheckoutResult(bookingId, 3000.0, passengers, flightDetails));
     }
 
     @Test
@@ -92,7 +91,6 @@ class PaymentControllerTest {
         assertEquals(1, request.numberOfChildren());
         assertEquals("Asha", request.adults().get(0).getName());
         assertEquals("Mini", request.children().get(0).getName());
-        assertEquals(3000.0, request.totalPrice());
         assertEquals(new CheckoutRequest.PaymentDetails("Credit Card", "4111111111111111", "Asha", "12/28", "VISA",
                 "asha@upi", "Paytm"), request.payment());
     }
@@ -114,7 +112,7 @@ class PaymentControllerTest {
         assertEquals("BOM", mv.getModel().get("arrivalAirportCode"));
         assertEquals("2026-11-01 10:00", mv.getModel().get("departure_date"));
         assertEquals(2, mv.getModel().get("numberOfSeats"));
-        assertEquals(3000.0, mv.getModel().get("totalPrice"));
+        assertEquals(3000.0, mv.getModel().get("totalPrice")); // the price the service charged
         assertEquals("Credit Card", mv.getModel().get("paymentMode"));
 
         @SuppressWarnings("unchecked")

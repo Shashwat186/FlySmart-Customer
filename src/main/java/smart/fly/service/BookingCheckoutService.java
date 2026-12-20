@@ -35,9 +35,13 @@ public class BookingCheckoutService {
 
 	@Transactional
 	public CheckoutResult checkout(CheckoutRequest request) {
+		// 0. Price, worked out here from the database. Never taken from the browser, where anyone can
+		// edit it.
+		double totalPrice = totalPrice(request.flightId(), request.seatClassId(), request.numberOfSeats());
+
 		// 1. Booking row; its generated ID links everything else.
 		int bookingId = repository.createBooking(request.flightId(), request.seatClassId(), request.numberOfSeats(),
-				request.totalPrice(), request.userId(), request.numberOfAdults(), request.numberOfChildren());
+				totalPrice, request.userId(), request.numberOfAdults(), request.numberOfChildren());
 
 		// 2. One passenger row per traveller.
 		List<Passenger> passengers = new ArrayList<>();
@@ -56,7 +60,7 @@ public class BookingCheckoutService {
 		boolean isCard = "Credit Card".equals(payment.mode()) || "Debit Card".equals(payment.mode());
 		repository.createPayment(bookingId, payment.mode(), payment.cardNumber(), payment.cardHolderName(),
 				payment.expiryDate(), isCard ? payment.cardType() : null, "DUMMY_" + System.currentTimeMillis(),
-				payment.upiId(), payment.walletName(), request.totalPrice());
+				payment.upiId(), payment.walletName(), totalPrice);
 
 		// 4. Take the seats out of the inventory.
 		repository.updateFlightSeats(request.flightId(), request.seatClassId(), request.numberOfSeats());
@@ -68,6 +72,17 @@ public class BookingCheckoutService {
 			throw new BookingException("Flight " + request.flightId() + " not found");
 		}
 
-		return new CheckoutResult(bookingId, passengers, flightDetails);
+		return new CheckoutResult(bookingId, totalPrice, passengers, flightDetails);
+	}
+
+	/** flight_seats.price for this flight and class, times the number of seats. */
+	private double totalPrice(int flightId, int seatClassId, int numberOfSeats) {
+		if (numberOfSeats < 1) {
+			throw new BookingException("A booking needs at least one seat");
+		}
+		double seatPrice = repository.findSeatPrice(flightId, seatClassId)
+				.orElseThrow(() -> new BookingException(
+						"Seat class " + seatClassId + " is not sold on flight " + flightId));
+		return seatPrice * numberOfSeats;
 	}
 }

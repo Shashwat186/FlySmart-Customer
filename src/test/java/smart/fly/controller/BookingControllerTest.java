@@ -238,14 +238,14 @@ class BookingControllerTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void showPaymentPage_shouldStoreTravellersAndPriceInSession() throws Exception {
+    void showPaymentPage_shouldStoreTravellersInSession() throws Exception {
         // Arrange
         MockHttpSession session = new MockHttpSession();
 
         // Act
         mockMvc.perform(post("/booking/payment").session(session)
                 .param("flightId", "5").param("seatClassId", "1")
-                .param("numberOfAdults", "2").param("numberOfChildren", "1").param("price", "4500.50")
+                .param("numberOfAdults", "2").param("numberOfChildren", "1")
                 .param("adults[0].name", "Asha").param("adults[0].email", "asha@example.com")
                 .param("adults[1].name", "Ravi").param("adults[1].email", "ravi@example.com")
                 .param("children[0].name", "Mini").param("children[0].age", "6"))
@@ -256,7 +256,6 @@ class BookingControllerTest {
         assertEquals(1, session.getAttribute("seatClassId"));
         assertEquals(2, session.getAttribute("numberOfAdults"));
         assertEquals(1, session.getAttribute("numberOfChildren"));
-        assertEquals(4500.50, session.getAttribute("totalPrice"));
 
         List<Adult> adults = (List<Adult>) session.getAttribute("adults");
         assertEquals(2, adults.size());
@@ -279,7 +278,7 @@ class BookingControllerTest {
         // Act
         mockMvc.perform(post("/booking/payment").session(session)
                 .param("flightId", "5").param("seatClassId", "1")
-                .param("numberOfAdults", "2").param("numberOfChildren", "1").param("price", "100")
+                .param("numberOfAdults", "2").param("numberOfChildren", "1")
                 .param("adults[0].name", "Asha")
                 .param("children[0].name", "Mini"))
                 .andExpect(view().name("payment"));
@@ -290,18 +289,18 @@ class BookingControllerTest {
     }
 
     @Test
-    void showPaymentPage_shouldDefaultPriceToZero_whenPriceNotNumeric() throws Exception {
+    void showPaymentPage_shouldIgnoreAPriceSentByTheBrowser() throws Exception {
         // Arrange
         MockHttpSession session = new MockHttpSession();
 
-        // Act
+        // Act: an old or tampered form still sends a price
         mockMvc.perform(post("/booking/payment").session(session)
                 .param("flightId", "5").param("seatClassId", "1")
-                .param("numberOfAdults", "1").param("numberOfChildren", "0").param("price", "abc")
+                .param("numberOfAdults", "1").param("numberOfChildren", "0").param("price", "1")
                 .param("adults[0].name", "Asha"))
                 .andExpect(view().name("payment"));
 
-        // Assert
-        assertEquals(0.0, session.getAttribute("totalPrice"));
+        // Assert: it is not kept anywhere; checkout works the price out itself
+        assertNull(session.getAttribute("totalPrice"));
     }
 }

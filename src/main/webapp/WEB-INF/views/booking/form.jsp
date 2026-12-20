@@ -121,25 +121,17 @@
             const seatClassSelect = document.getElementById('seatClassId');
             const additionalPassengerFieldsContainer = document.getElementById('additional-passenger-fields-container');
             const totalPriceSpan = document.getElementById('price');
-            const hiddenPriceInput = document.getElementById('hiddenPrice');
 
             const numAdults = parseInt(numberOfAdultsHidden.value);
             const numChildren = parseInt(numberOfChildrenHidden.value);
 
-            // Initialize with default values
-            const departureDateTime = new Date('${flight.departureDateTime}');
-            const arrivalDateTime = new Date('${flight.arrivalDateTime}');
-            const durationMs = arrivalDateTime.getTime() - departureDateTime.getTime();
-            const durationMinutes = Math.floor(durationMs / (1000 * 60));
-            const priceMultiplier = 10;
-
+            // Display only: the server works out the real price at checkout with the same formula
+            // (this flight's seat price x number of seats). Nothing here is sent to the server.
             function updateTotalPrice() {
                 const selectedSeatClassOption = seatClassSelect.options[seatClassSelect.selectedIndex];
-                const seatPrice = parseFloat(selectedSeatClassOption ? selectedSeatClassOption.dataset.seatPrice : 0);
-                const flightDurationPrice = durationMinutes * priceMultiplier;
-                const totalPrice = (seatPrice + flightDurationPrice) * (numAdults + numChildren);
+                const seatPrice = parseFloat(selectedSeatClassOption ? selectedSeatClassOption.dataset.seatPrice : 0) || 0;
+                const totalPrice = seatPrice * (numAdults + numChildren);
                 totalPriceSpan.textContent = totalPrice.toFixed(2);
-                hiddenPriceInput.value = totalPrice.toFixed(2);
             }
 
             function generatePassengerForms() {
@@ -245,7 +237,6 @@
             </c:if>
             <form id="bookingForm" action="${pageContext.request.contextPath}/booking/payment" method="post" onsubmit="return validateForm()">
                 <input type="hidden" name="flightId" value="${flight.flightId}">
-                <input type="hidden" id="hiddenPrice" name="price" value="0">
                 <input type="hidden" id="numberOfAdults" name="numberOfAdults" value="${bookingRequest.numberOfAdults}">
                 <input type="hidden" id="numberOfChildren" name="numberOfChildren" value="${bookingRequest.numberOfChildren}">
 

@@ -3,6 +3,7 @@ package smart.fly.booking.search.repository;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +45,13 @@ class BookingSearchRepositoryIntegrationTest extends AbstractMySqlIntegrationTes
 	@Test
 	void getFlightDetails_returnsNullForUnknownFlight() {
 		assertNull(repository.getFlightDetails(999));
+	}
+
+	@Test
+	void findSeatPrice_returnsThisFlightsPriceForTheClass() {
+		assertEquals(Optional.of(5000.0), repository.findSeatPrice(1, 1)); // flight 1 Economy
+		assertEquals(Optional.of(12000.0), repository.findSeatPrice(1, 2)); // flight 1 Business
+		assertEquals(Optional.empty(), repository.findSeatPrice(2, 2)); // flight 2 has no Business
 	}
 
 	@Test

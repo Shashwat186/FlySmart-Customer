@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,12 +47,14 @@ class BookingCheckoutServiceTest {
 
     private CheckoutRequest request(String mode, String cardType) {
         return new CheckoutRequest(flightId, seatClassId, userId, 1, 1,
-                List.of(new Adult("Asha", "asha@example.com")), List.of(new Child("Mini", 6)), 3000.0,
+                List.of(new Adult("Asha", "asha@example.com")), List.of(new Child("Mini", 6)),
                 new CheckoutRequest.PaymentDetails(mode, "4111111111111111", "Asha", "12/28", cardType, "asha@upi",
                         "Paytm"));
     }
 
+    // One seat costs 1500 in the database, so the 2 seats in every request cost 3000.
     private void repositorySucceeds() {
+        when(repository.findSeatPrice(flightId, seatClassId)).thenReturn(Optional.of(1500.0));
         when(repository.createBooking(flightId, seatClassId, 2, 3000.0, userId, 1, 1)).thenReturn(bookingId);
         when(repository.getFlightDetails(flightId)).thenReturn(flightDetails);
     }
@@ -76,6 +79,7 @@ class BookingCheckoutServiceTest {
         inOrder.verify(repository).getFlightDetails(flightId);
 
         assertEquals(bookingId, result.bookingId());
+        assertEquals(3000.0, result.totalPrice());
         assertSame(flightDetails, result.flightDetails());
         assertEquals(List.of("Asha", "Mini"), result.passengers().stream().map(p -> p.getName()).toList());
     }
@@ -122,11 +126,56 @@ class BookingCheckoutServiceTest {
     @Test
     void checkout_shouldThrow_whenFlightDetailsMissing() {
         // Arrange
+        when(repository.findSeatPrice(flightId, seatClassId)).thenReturn(Optional.of(1500.0));
         when(repository.createBooking(anyInt(), anyInt(), anyInt(), anyDouble(), anyInt(), anyInt(), anyInt()))
                 .thenReturn(bookingId);
         when(repository.getFlightDetails(flightId)).thenReturn(null);
 
         // Act + Assert
         assertThrows(BookingException.class, () -> service.checkout(request("UPI", null)));
+    }
+
+    @Test
+    void checkout_shouldChargeSeatPriceFromDatabaseTimesSeats() {
+        // Arrange
+        when(repository.findSeatPrice(flightId, seatClassId)).thenReturn(Optional.of(4999.5));
+        when(repository.createBooking(anyInt(), anyInt(), anyInt(), anyDouble(), anyInt(), anyInt(), anyInt()))
+                .thenReturn(bookingId);
+        when(repository.getFlightDetails(flightId)).thenReturn(flightDetails);
+
+        // Act
+        CheckoutResult result = service.checkout(request("UPI", null));
+
+        // Assert: 2 seats x 4999.5, on the booking, the payment and the result
+        verify(repository).createBooking(flightId, seatClassId, 2, 9999.0, userId, 1, 1);
+        verify(repository).createPayment(anyInt(), any(), any(), any(), any(), any(), anyString(), any(), any(),
+                eq(9999.0));
+        assertEquals(9999.0, result.totalPrice());
+    }
+
+    @Test
+    void checkout_shouldRejectAndWriteNothing_whenFlightDoesNotSellThatSeatClass() {
+        // Arrange
+        when(repository.findSeatPrice(flightId, seatClassId)).thenReturn(Optional.empty());
+
+        // Act
+        assertThrows(BookingException.class, () -> service.checkout(request("UPI", null)));
+
+        // Assert
+        verify(repository).findSeatPrice(flightId, seatClassId);
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    void checkout_shouldRejectAndWriteNothing_whenNoSeatsRequested() {
+        // Arrange
+        CheckoutRequest noSeats = new CheckoutRequest(flightId, seatClassId, userId, 0, 0, List.of(), List.of(),
+                new CheckoutRequest.PaymentDetails("UPI", null, null, null, null, "asha@upi", null));
+
+        // Act
+        assertThrows(BookingException.class, () -> service.checkout(noSeats));
+
+        // Assert
+        verifyNoInteractions(repository);
     }
 }

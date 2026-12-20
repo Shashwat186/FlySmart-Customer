@@ -192,10 +192,9 @@ public class BookingController {
 	@PostMapping("/payment")
 	public ModelAndView showPaymentPage(@RequestParam("flightId") int flightId,
 			@RequestParam("seatClassId") int seatClassId, @RequestParam("numberOfAdults") int numberOfAdults,
-			@RequestParam("numberOfChildren") int numberOfChildren, @RequestParam("price") String totalPriceStr, // Receive
-																													// as
-																													// String
+			@RequestParam("numberOfChildren") int numberOfChildren,
 			HttpServletRequest request, HttpSession session) {
+		// No price is read from the form: BookingCheckoutService works it out at checkout.
 
 		List<Adult> adults = new ArrayList<>();
 		String leadAdultName = request.getParameter("adults[0].name");
@@ -222,16 +221,6 @@ public class BookingController {
 		}
 		session.setAttribute("children", children);
 
-		double totalPrice = 0.0;
-		if (totalPriceStr != null && !totalPriceStr.isEmpty()) {
-			try {
-				totalPrice = Double.parseDouble(totalPriceStr);
-			} catch (NumberFormatException e) {
-
-				logger.error("Error parsing totalPrice: {}", totalPriceStr, e);
-
-			}
-		}
 		logger.debug("Adults in session:");
 		for (int i = 0; i < adults.size(); i++) {
 			logger.debug("Adult {} - Name: {}, Email: {}", i, adults.get(i).getName(), adults.get(i).getEmail());
@@ -249,7 +238,6 @@ public class BookingController {
 		session.setAttribute("numberOfChildren", numberOfChildren);
 		session.setAttribute("adults", adults);
 		session.setAttribute("children", children);
-		session.setAttribute("totalPrice", totalPrice); // Store the parsed double value
 
 		return new ModelAndView("payment");
 	}

@@ -8,6 +8,9 @@ import smart.fly.child.model.Child;
 /**
  * Everything needed to turn a chosen flight into a paid booking: what the user picked on the earlier
  * pages (kept in the HTTP session) plus what they typed on the payment page.
+ *
+ * <p>There is deliberately no price here: the browser does not get a say in what is charged.
+ * BookingCheckoutService works the price out from the database.
  */
 public record CheckoutRequest(
 		int flightId,
@@ -17,7 +20,6 @@ public record CheckoutRequest(
 		int numberOfChildren,
 		List<Adult> adults,
 		List<Child> children,
-		double totalPrice,
 		PaymentDetails payment) {
 
 	public int numberOfSeats() {

@@ -21,6 +21,7 @@ import smart.fly.booking.search.repository.BookingSearchRepository;
 import smart.fly.child.model.Child;
 import smart.fly.dto.CheckoutRequest;
 import smart.fly.dto.CheckoutResult;
+import smart.fly.exception.BookingException;
 import smart.fly.flight.details.FlightDetails;
 import smart.fly.support.AbstractMySqlIntegrationTest;
 
@@ -64,6 +65,31 @@ class BookingCheckoutServiceIntegrationTest extends AbstractMySqlIntegrationTest
 		assertEquals(3, count("passenger"));
 		assertEquals(1, count("payment"));
 		assertEquals(ECONOMY_SEATS_LEFT - 3, economySeatsLeft());
+	}
+
+	@Test
+	void checkout_chargesFlightSeatPriceTimesSeats() {
+		// Make this flight's Economy price differ from the generic seat_class price (5000), so the test
+		// proves which one is used.
+		jdbcTemplate.update("UPDATE flight_seats SET price = 4200 WHERE Flight_ID = 1 AND Seat_Class_ID = 1");
+
+		CheckoutResult result = checkoutService.checkout(request("UPI"));
+
+		assertEquals(12600.0, result.totalPrice()); // 3 seats x 4200
+		assertEquals(12600.0, jdbcTemplate.queryForObject("SELECT total_price FROM booking", Double.class));
+		assertEquals(12600.0, jdbcTemplate.queryForObject("SELECT Amount FROM payment", Double.class));
+	}
+
+	@Test
+	void checkout_rejectsSeatClassTheFlightDoesNotSell() {
+		// Flight 2 only sells Economy.
+		CheckoutRequest business = new CheckoutRequest(2, 2, 1, 1, 0, List.of(new Adult("Asha", "asha@example.com")),
+				List.of(), new CheckoutRequest.PaymentDetails("UPI", null, null, null, null, "asha@upi", null));
+
+		assertThrows(BookingException.class, () -> checkoutService.checkout(business));
+
+		assertEquals(0, count("booking"));
+		assertEquals(0, count("payment"));
 	}
 
 	@Test
@@ -124,7 +150,7 @@ class BookingCheckoutServiceIntegrationTest extends AbstractMySqlIntegrationTest
 	private static CheckoutRequest request(String paymentMode) {
 		return new CheckoutRequest(FLIGHT_ID, ECONOMY, 1, 2, 1,
 				List.of(new Adult("Asha", "asha@example.com"), new Adult("Ravi", "ravi@example.com")),
-				List.of(new Child("Kiran", 8)), 15000.0,
+				List.of(new Child("Kiran", 8)),
 				new CheckoutRequest.PaymentDetails(paymentMode, null, null, null, null, "asha@upi", "Paytm"));
 	}
 

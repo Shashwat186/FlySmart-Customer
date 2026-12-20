@@ -29,7 +29,7 @@ public class PaymentController {
 	private static final Logger logger = LoggerFactory.getLogger(PaymentController.class);
 
 	private static final List<String> BOOKING_SESSION_ATTRIBUTES = List.of("flightId", "seatClassId",
-			"numberOfAdults", "numberOfChildren", "adults", "children", "totalPrice");
+			"numberOfAdults", "numberOfChildren", "adults", "children");
 
 	private final BookingCheckoutService checkoutService;
 
@@ -55,7 +55,6 @@ public class PaymentController {
 				(Integer) session.getAttribute("numberOfChildren"),
 				(List<Adult>) session.getAttribute("adults"),
 				(List<Child>) session.getAttribute("children"),
-				(Double) session.getAttribute("totalPrice"),
 				new CheckoutRequest.PaymentDetails(paymentMode, cardNumber, cardHolderName, expiryDate, cardType,
 						upiId, walletName));
 
@@ -84,7 +83,7 @@ public class PaymentController {
 		mv.addObject("flightStatus", flightDetails.getFlightStatus());
 		mv.addObject("seatClassId", request.seatClassId());
 		mv.addObject("numberOfSeats", request.numberOfSeats());
-		mv.addObject("totalPrice", request.totalPrice());
+		mv.addObject("totalPrice", result.totalPrice());
 		mv.addObject("passengers", result.passengers());
 		mv.addObject("paymentMode", paymentMode);
 		mv.addObject("departure_date", flightDetails.getDepartureDateTime());

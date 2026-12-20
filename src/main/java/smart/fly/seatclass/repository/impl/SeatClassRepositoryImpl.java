@@ -66,15 +66,11 @@ public class SeatClassRepositoryImpl implements SeatClassRepository {
 
 	@Override
 	public List<SeatClass> findByFlightIdWithAvailableSeats(int flightId) {
-		String sql = "SELECT sc.* FROM seat_class sc " + "JOIN flight_seats fs ON sc.Seat_Class_ID = fs.Seat_Class_ID "
-				+ "WHERE fs.Flight_ID = ? AND fs.Available_Seats > 0 " + "GROUP BY sc.Seat_Class_ID"; // Use GROUP BY to
-																										// avoid
-																										// duplicates if
-																										// multiple
-																										// Flight_Seat
-																										// entries exist
-																										// for the same
-																										// Seat_Class
+		// price is this flight's price (flight_seats.price), the same one checkout charges, not the
+		// generic seat_class.price. GROUP BY avoids duplicates if a class has several flight_seats rows.
+		String sql = "SELECT sc.Seat_Class_ID, sc.Class_Name, MIN(fs.price) AS price FROM seat_class sc "
+				+ "JOIN flight_seats fs ON sc.Seat_Class_ID = fs.Seat_Class_ID "
+				+ "WHERE fs.Flight_ID = ? AND fs.Available_Seats > 0 GROUP BY sc.Seat_Class_ID, sc.Class_Name";
 		return jdbcTemplate.query(sql, new SeatClassRowMapper(), flightId);
 	}
 

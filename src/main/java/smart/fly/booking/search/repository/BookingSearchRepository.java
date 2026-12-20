@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -27,6 +28,14 @@ public class BookingSearchRepository {
 
 	public BookingSearchRepository(JdbcClient jdbcClient) {
 		this.jdbcClient = jdbcClient;
+	}
+
+	/** Price of one seat in this class on this flight, or empty if the flight does not sell that class. */
+	public Optional<Double> findSeatPrice(int flightId, int seatClassId) {
+		return jdbcClient.sql("SELECT price FROM flight_seats WHERE Flight_ID = ? AND Seat_Class_ID = ?")
+				.params(flightId, seatClassId)
+				.query(Double.class)
+				.optional();
 	}
 
 	public int createBooking(int flightId, int seatClassId, int numberOfSeats, double totalPrice, int userId,
