@@ -1,6 +1,7 @@
 -- Empties every table so each test starts from a known state.
--- Rolling back a test transaction would not work here: the repositories under test open their own
--- connections from the DataSource, outside any Spring-managed transaction, so their writes commit.
+-- Wrapping each test in a rolled-back test transaction would not work here: the checkout tests need
+-- real commits and rollbacks to happen, and some code still opens its own connections from the
+-- DataSource, outside any Spring-managed transaction, so its writes commit.
 SET FOREIGN_KEY_CHECKS = 0;
 TRUNCATE TABLE feedback;
 TRUNCATE TABLE payment;

@@ -2,7 +2,6 @@ package smart.fly.booking.search.repository;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.sql.SQLException;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -15,7 +14,7 @@ import smart.fly.support.AbstractMySqlIntegrationTest;
 
 /**
  * Runs the SQL behind the payment flow (PaymentController.processPayment) against real MySQL.
- * The existing PaymentControllerTest mocks this repository, so none of this SQL was ever executed.
+ * Unit tests mock this repository, so this is the only place its SQL runs.
  */
 @Sql({ "/db/clean.sql", "/db/seed-flights.sql" })
 class BookingSearchRepositoryIntegrationTest extends AbstractMySqlIntegrationTest {
@@ -27,7 +26,7 @@ class BookingSearchRepositoryIntegrationTest extends AbstractMySqlIntegrationTes
 	private JdbcTemplate jdbcTemplate;
 
 	@Test
-	void getFlightDetails_joinsAirlineAndAirports() throws SQLException {
+	void getFlightDetails_joinsAirlineAndAirports() {
 		// Regression test: this query used `Airline`/`Airport` and failed on case-sensitive MySQL.
 		FlightDetails details = repository.getFlightDetails(1);
 
@@ -43,12 +42,19 @@ class BookingSearchRepositoryIntegrationTest extends AbstractMySqlIntegrationTes
 	}
 
 	@Test
-	void getFlightDetails_returnsNullForUnknownFlight() throws SQLException {
+	void getFlightDetails_returnsNullForUnknownFlight() {
 		assertNull(repository.getFlightDetails(999));
 	}
 
 	@Test
-	void createBooking_insertsBookedRowAndReturnsGeneratedId() throws SQLException {
+	void isRegisteredEmail_isTrueOnlyForAnExistingAccount() {
+		assertTrue(repository.isRegisteredEmail("asha@example.com"));
+		assertFalse(repository.isRegisteredEmail("ravi@example.com"));
+		assertFalse(repository.isRegisteredEmail(null));
+	}
+
+	@Test
+	void createBooking_insertsBookedRowAndReturnsGeneratedId() {
 		int bookingId = repository.createBooking(1, 1, 3, 15000.0, 1, 2, 1);
 
 		assertTrue(bookingId > 0);
@@ -60,7 +66,7 @@ class BookingSearchRepositoryIntegrationTest extends AbstractMySqlIntegrationTes
 	}
 
 	@Test
-	void createPassenger_storesAdultAndChild() throws SQLException {
+	void createPassenger_storesAdultAndChild() {
 		int bookingId = repository.createBooking(1, 1, 2, 10000.0, 1, 1, 1);
 
 		repository.createPassenger(bookingId, "Asha", "asha@example.com", null, true, 1);
@@ -75,7 +81,7 @@ class BookingSearchRepositoryIntegrationTest extends AbstractMySqlIntegrationTes
 	}
 
 	@Test
-	void createPayment_acceptsEachPaymentModeAllowedBySchema() throws SQLException {
+	void createPayment_acceptsEachPaymentModeAllowedBySchema() {
 		int bookingId = repository.createBooking(1, 1, 1, 5000.0, 1, 1, 0);
 
 		repository.createPayment(bookingId, "UPI", null, null, null, null, "TXN-1", "asha@upi", null, 5000.0);
@@ -86,14 +92,14 @@ class BookingSearchRepositoryIntegrationTest extends AbstractMySqlIntegrationTes
 	}
 
 	@Test
-	void updateFlightSeats_decrementsAvailableSeats() throws SQLException {
+	void updateFlightSeats_decrementsAvailableSeats() {
 		repository.updateFlightSeats(1, 1, 3);
 
 		assertEquals(7, availableSeats(1, 1));
 	}
 
 	@Test
-	void updateFlightSeats_doesNotGuardAgainstOverselling() throws SQLException {
+	void updateFlightSeats_doesNotGuardAgainstOverselling() {
 		// Characterization test: pins down CURRENT behaviour, which is a known bug. Business class on
 		// flight 1 has 2 seats left, yet booking 5 succeeds and leaves -3. When the seat update is made
 		// atomic (UPDATE ... WHERE Available_Seats >= ?), change this test to expect a rejection.

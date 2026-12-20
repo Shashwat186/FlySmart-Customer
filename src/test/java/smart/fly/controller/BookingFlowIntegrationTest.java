@@ -120,7 +120,7 @@ class BookingFlowIntegrationTest extends AbstractMySqlIntegrationTest {
 	}
 
 	@Test
-	void knownBug_failedPaymentLeavesHalfABookingBehind() throws Exception {
+	void failedPayment_rollsBackTheWholeBooking() throws Exception {
 		searchFlights();
 		openPassengerForm();
 		submitPassengers("15000");
@@ -130,13 +130,13 @@ class BookingFlowIntegrationTest extends AbstractMySqlIntegrationTest {
 		// AFTER the booking and passengers were written.
 		pay("Wallet", Map.of("walletName", "Paytm")).andExpect(view().name("paymentFailed"));
 
-		// The controller calls rollback(), but on a connection that never wrote anything: each
-		// repository call used its own auto-committed connection. A working transaction would leave
-		// 0 bookings and 0 passengers here.
-		assertEquals(1, count("booking"));
-		assertEquals(3, count("passenger"));
+		// Used to leave 1 booking and 3 passengers behind (each insert auto-committed on its own
+		// connection). BookingCheckoutService.checkout now runs every step in one transaction.
+		assertEquals(0, count("booking"));
+		assertEquals(0, count("passenger"));
 		assertEquals(0, count("payment"));
 		assertEquals(ECONOMY_SEATS_LEFT, economySeatsLeft());
+		assertNotNull(session.getAttribute("flightId"), "Booking data should be kept so the user can retry");
 	}
 
 	// --- Steps of the journey, in the order the browser performs them ---
