@@ -62,8 +62,11 @@ public class BookingCheckoutService {
 				payment.expiryDate(), isCard ? payment.cardType() : null, "DUMMY_" + System.currentTimeMillis(),
 				payment.upiId(), payment.walletName(), totalPrice);
 
-		// 4. Take the seats out of the inventory.
-		repository.updateFlightSeats(request.flightId(), request.seatClassId(), request.numberOfSeats());
+		// 4. Take the seats out of the inventory. If someone else took them first, the update changes
+		// no row; throwing makes Spring roll back steps 1-3, so no booking exists without its seats.
+		if (!repository.updateFlightSeats(request.flightId(), request.seatClassId(), request.numberOfSeats())) {
+			throw new BookingException("Not enough seats left in this class");
+		}
 
 		// 5. Details for the confirmation page. Read inside the transaction so a missing flight also
 		// undoes steps 1-4 instead of leaving a booking nobody can see.

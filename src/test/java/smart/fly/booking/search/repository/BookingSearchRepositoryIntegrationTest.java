@@ -101,19 +101,26 @@ class BookingSearchRepositoryIntegrationTest extends AbstractMySqlIntegrationTes
 
 	@Test
 	void updateFlightSeats_decrementsAvailableSeats() {
-		repository.updateFlightSeats(1, 1, 3);
+		assertTrue(repository.updateFlightSeats(1, 1, 3));
 
 		assertEquals(7, availableSeats(1, 1));
 	}
 
 	@Test
-	void updateFlightSeats_doesNotGuardAgainstOverselling() {
-		// Characterization test: pins down CURRENT behaviour, which is a known bug. Business class on
-		// flight 1 has 2 seats left, yet booking 5 succeeds and leaves -3. When the seat update is made
-		// atomic (UPDATE ... WHERE Available_Seats >= ?), change this test to expect a rejection.
-		repository.updateFlightSeats(1, 2, 5);
+	void updateFlightSeats_canTakeTheLastSeats() {
+		// Business class on flight 1 has exactly 2 seats left.
+		assertTrue(repository.updateFlightSeats(1, 2, 2));
 
-		assertEquals(-3, availableSeats(1, 2));
+		assertEquals(0, availableSeats(1, 2));
+	}
+
+	@Test
+	void updateFlightSeats_refusesToOversell() {
+		// Used to succeed and leave -3. Business class on flight 1 has 2 seats left; asking for 5 now
+		// changes nothing and reports failure.
+		assertFalse(repository.updateFlightSeats(1, 2, 5));
+
+		assertEquals(2, availableSeats(1, 2));
 	}
 
 	private int availableSeats(int flightId, int seatClassId) {

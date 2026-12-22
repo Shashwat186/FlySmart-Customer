@@ -56,6 +56,7 @@ class BookingCheckoutServiceTest {
     private void repositorySucceeds() {
         when(repository.findSeatPrice(flightId, seatClassId)).thenReturn(Optional.of(1500.0));
         when(repository.createBooking(flightId, seatClassId, 2, 3000.0, userId, 1, 1)).thenReturn(bookingId);
+        when(repository.updateFlightSeats(flightId, seatClassId, 2)).thenReturn(true);
         when(repository.getFlightDetails(flightId)).thenReturn(flightDetails);
     }
 
@@ -129,10 +130,27 @@ class BookingCheckoutServiceTest {
         when(repository.findSeatPrice(flightId, seatClassId)).thenReturn(Optional.of(1500.0));
         when(repository.createBooking(anyInt(), anyInt(), anyInt(), anyDouble(), anyInt(), anyInt(), anyInt()))
                 .thenReturn(bookingId);
+        when(repository.updateFlightSeats(flightId, seatClassId, 2)).thenReturn(true);
         when(repository.getFlightDetails(flightId)).thenReturn(null);
 
         // Act + Assert
         assertThrows(BookingException.class, () -> service.checkout(request("UPI", null)));
+    }
+
+    @Test
+    void checkout_shouldThrow_whenSeatsAreNoLongerAvailable() {
+        // Arrange: someone else took the seats; the guarded UPDATE changes no row
+        when(repository.findSeatPrice(flightId, seatClassId)).thenReturn(Optional.of(1500.0));
+        when(repository.createBooking(anyInt(), anyInt(), anyInt(), anyDouble(), anyInt(), anyInt(), anyInt()))
+                .thenReturn(bookingId);
+        when(repository.updateFlightSeats(flightId, seatClassId, 2)).thenReturn(false);
+
+        // Act
+        BookingException e = assertThrows(BookingException.class, () -> service.checkout(request("UPI", null)));
+
+        // Assert: stops before the confirmation step (Spring rolls back the earlier writes)
+        assertEquals("Not enough seats left in this class", e.getMessage());
+        verify(repository, never()).getFlightDetails(anyInt());
     }
 
     @Test
@@ -141,6 +159,7 @@ class BookingCheckoutServiceTest {
         when(repository.findSeatPrice(flightId, seatClassId)).thenReturn(Optional.of(4999.5));
         when(repository.createBooking(anyInt(), anyInt(), anyInt(), anyDouble(), anyInt(), anyInt(), anyInt()))
                 .thenReturn(bookingId);
+        when(repository.updateFlightSeats(flightId, seatClassId, 2)).thenReturn(true);
         when(repository.getFlightDetails(flightId)).thenReturn(flightDetails);
 
         // Act

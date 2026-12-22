@@ -82,11 +82,19 @@ public class BookingSearchRepository {
 				.update();
 	}
 
-	public void updateFlightSeats(int flightId, int seatClassId, int numberOfSeats) {
-		jdbcClient.sql("UPDATE flight_seats SET Available_Seats = Available_Seats - ? "
-				+ "WHERE Flight_ID = ? AND Seat_Class_ID = ?")
-				.params(numberOfSeats, flightId, seatClassId)
+	/**
+	 * Takes seats out of the inventory, but only if enough are left. Check and decrement happen in one
+	 * statement: MySQL locks the row, re-reads the latest Available_Seats and only then applies the
+	 * WHERE, so two bookings racing for the last seat cannot both succeed.
+	 *
+	 * @return true if the seats were taken, false if there were not enough (nothing was changed)
+	 */
+	public boolean updateFlightSeats(int flightId, int seatClassId, int numberOfSeats) {
+		int rowsUpdated = jdbcClient.sql("UPDATE flight_seats SET Available_Seats = Available_Seats - ? "
+				+ "WHERE Flight_ID = ? AND Seat_Class_ID = ? AND Available_Seats >= ?")
+				.params(numberOfSeats, flightId, seatClassId, numberOfSeats)
 				.update();
+		return rowsUpdated > 0;
 	}
 
 	/** Flight, airline and airport names for the confirmation page, or null if the flight does not exist. */
